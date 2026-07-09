@@ -587,7 +587,7 @@
 
         <div class="right-panel">
             <div class="results-container">
-                {% if waveform_data and spectrum_data and respiration_waveform_data and hrv_spectrum_data %}
+                {% if waveform_data and spectrum_data and respiration_waveform_data %}
                     <button class="toggle-button" id="togglePlotBtn">切换频谱图</button>
                 {% else %}
                     <button class="toggle-button" id="togglePlotBtn" disabled>切换频谱图</button>
@@ -613,6 +613,9 @@
                     {% if hrv_spectrum_data %}
                         <h2>心跳间隔频谱图 (HRV)</h2>
                         <img src="data:image/png;base64,{{ hrv_spectrum_data }}" alt="HRV Spectrum">
+                    {% else %}
+                        <h2>心跳间隔频谱图 (HRV)</h2>
+                        <p style="color: #b0b0b0;">当前视频无法生成稳定的 HRV 频谱。</p>
                     {% endif %}
                 </div>
             </div>

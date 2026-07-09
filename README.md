@@ -2,9 +2,20 @@
 
 ## English
 
-This project is a Flask-based rPPG (remote photoplethysmography) demo for estimating physiological signals from face videos. It uploads or records a video, extracts facial landmarks with OpenFace, computes an rPPG signal with the POS algorithm, and displays waveform, spectrum, heart-rate, respiration-rate, and simple HRV visualizations.
+This project is a Flask-based rPPG (remote photoplethysmography) demo for estimating physiological signals from face videos. It uploads or records a face video, extracts facial landmarks with OpenFace, computes an rPPG signal with the POS algorithm, and displays waveform, spectrum, heart-rate, respiration-rate, and optional HRV visualizations.
 
-> This project is for research and demonstration only. It is not a medical device and should not be used for clinical diagnosis or treatment decisions.
+> This project is for research and demonstration only. It is not a medical device and must not be used for clinical diagnosis, treatment, or safety-critical decisions.
+
+### Current Improvements
+
+- Uses the actual video FPS reported by OpenCV instead of assuming 30 FPS.
+- Uses separate FFT bands for heart rate (`0.6-4.0 Hz`) and respiration (`0.1-0.5 Hz`).
+- Removes random heart-rate, respiration-rate, and HRV values from the analysis path.
+- Computes min/max heart rate from a sliding-window heart-rate trace when enough signal is available.
+- Generates HRV spectrum from detected pulse intervals when the signal supports it; otherwise the UI reports that HRV is unavailable.
+- Adds validation for empty, constant, NaN, short, and no-face signals.
+- Uses secure upload filenames, UUID runtime names, and a 250 MB upload limit.
+- Adds lightweight tests for FFT estimation, POS edge cases, video ROI extraction, and Flask routes.
 
 ### Features
 
@@ -12,7 +23,7 @@ This project is a Flask-based rPPG (remote photoplethysmography) demo for estima
 - Browser camera recording helper, saved through a separate Flask service.
 - OpenFace-based facial landmark extraction.
 - ROI RGB signal extraction from facial regions.
-- POS rPPG signal estimation, band-pass filtering, and FFT-based heart-rate estimation.
+- POS rPPG signal estimation, band-pass filtering, and FFT-based rate estimation.
 - Flask UI with video playback and generated analysis charts.
 
 ### Project Structure
@@ -24,6 +35,7 @@ This project is a Flask-based rPPG (remote photoplethysmography) demo for estima
 ├── video2rgb.py           # Facial ROI RGB signal extraction
 ├── rppg_alg.py            # POS rPPG algorithm
 ├── utils_sig.py           # Filtering, FFT, normalization, dynamic HR helpers
+├── tests/                 # Lightweight automated tests
 ├── templates/             # Web pages
 ├── static/                # Static assets
 ├── openface/              # Local OpenFace runtime, not committed
@@ -46,6 +58,7 @@ Install Python dependencies:
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ### OpenFace Setup
@@ -88,17 +101,42 @@ Open:
 http://127.0.0.1:5001
 ```
 
+Enable Flask debug mode only for local development:
+
+```bash
+set FLASK_DEBUG=1
+python app.py
+```
+
+### Test
+
+```bash
+python -m pytest tests -q
+python -m compileall app.py cam.py video2rgb.py utils_sig.py rppg_alg.py tests
+```
+
 ### Notes
 
-- The default analysis frame rate is currently set to 30 FPS in `app.py`.
-- Generated uploads, converted videos, OpenFace landmark CSV files, and plot outputs are ignored by Git.
-- Current UI/code comments may contain mojibake text from an earlier encoding issue; this README is encoded as UTF-8.
+- HRV requires enough reliable pulse peaks. For short or noisy clips, the HRV chart may be unavailable.
+- Uploaded videos, converted videos, OpenFace landmark CSV files, and plot outputs are ignored by Git.
+- OpenFace and FFmpeg are external runtime dependencies and are not installed by `requirements.txt`.
 
 ## 中文
 
-这是一个基于 Flask 的 rPPG（远程光电容积描记）心率监测演示项目。项目支持上传或录制人脸视频，通过 OpenFace 提取面部关键点，使用 POS 算法估计 rPPG 信号，并展示波形图、频谱图、心率、呼吸率和简化 HRV 可视化结果。
+这是一个基于 Flask 的 rPPG（远程光电容积描记）心率监测演示项目。项目支持上传或录制人脸视频，通过 OpenFace 提取面部关键点，使用 POS 算法估计 rPPG 信号，并展示波形图、频谱图、心率、呼吸率和可选 HRV 可视化结果。
 
-> 本项目仅用于科研与演示，不是医疗器械，不能用于临床诊断、治疗或医疗决策。
+> 本项目仅用于科研与演示，不是医疗器械，不能用于临床诊断、治疗或任何安全关键决策。
+
+### 当前改进
+
+- 使用 OpenCV 读取到的真实视频 FPS，不再固定假设 30 FPS。
+- 心率使用 `0.6-4.0 Hz` 频段，呼吸率使用 `0.1-0.5 Hz` 频段。
+- 移除了分析流程中的随机心率、随机呼吸率和随机 HRV 数据。
+- 在信号长度足够时，通过滑动窗口心率曲线计算最大/最小心率。
+- HRV 频谱来自检测到的脉搏峰间隔；如果信号不支持，则页面显示 HRV 不可用。
+- 增加了空信号、常量信号、NaN、过短信号、无人脸 ROI 等边界检查。
+- 上传文件使用安全文件名和 UUID 运行时文件名，并限制上传大小为 250 MB。
+- 增加了 FFT 估计、POS 边界、视频 ROI 提取和 Flask 路由的轻量测试。
 
 ### 功能
 
@@ -106,7 +144,7 @@ http://127.0.0.1:5001
 - 提供浏览器摄像头录制辅助服务。
 - 使用 OpenFace 提取面部关键点。
 - 从面部 ROI 区域提取 RGB 时间序列。
-- 使用 POS 算法估计 rPPG 信号，并通过带通滤波和 FFT 估算心率。
+- 使用 POS 算法估计 rPPG 信号，并通过带通滤波和 FFT 估算心率/呼吸率。
 - Flask 页面支持视频播放和分析图表展示。
 
 ### 项目结构
@@ -118,6 +156,7 @@ http://127.0.0.1:5001
 ├── video2rgb.py           # 面部 ROI RGB 信号提取
 ├── rppg_alg.py            # POS rPPG 算法
 ├── utils_sig.py           # 滤波、FFT、归一化、动态心率辅助函数
+├── tests/                 # 轻量自动化测试
 ├── templates/             # 页面模板
 ├── static/                # 静态资源
 ├── openface/              # 本地 OpenFace 运行包，不提交到 Git
@@ -140,6 +179,7 @@ http://127.0.0.1:5001
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ### OpenFace 配置
@@ -182,8 +222,22 @@ python cam.py
 http://127.0.0.1:5001
 ```
 
+仅本地开发时启用 Flask debug：
+
+```bash
+set FLASK_DEBUG=1
+python app.py
+```
+
+### 测试
+
+```bash
+python -m pytest tests -q
+python -m compileall app.py cam.py video2rgb.py utils_sig.py rppg_alg.py tests
+```
+
 ### 说明
 
-- 当前 `app.py` 中默认视频帧率按 30 FPS 处理。
+- HRV 需要足够稳定的脉搏峰。视频过短或信号噪声较大时，HRV 图可能不可用。
 - 上传视频、转换后视频、OpenFace landmark CSV、绘图输出等运行时文件已通过 `.gitignore` 排除。
-- 现有页面和代码注释中存在早期编码问题导致的中文乱码；本 README 使用 UTF-8 编码。
+- OpenFace 和 FFmpeg 是外部运行依赖，不会由 `requirements.txt` 自动安装。
