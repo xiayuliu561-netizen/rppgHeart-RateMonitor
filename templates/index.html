@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>rPPG Heart Rate Analysis</title>
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 0;
+            background-color: #0a0c10; /* 整体深色背景 */
+            color: #e0e0e0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            overflow-x: hidden; /* 防止横向滚动条 */
+        }
+
+        .header {
+            background-color: #1a1d24;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            height: 60px; /* 固定头部高度 */
+            flex-shrink: 0; /* 防止头部收缩 */
+        }
+
+        .header-logo {
+            height: 40px;
+            margin-right: 15px;
+            /* 确保 Logo 在深色背景下可见 */
+            filter: invert(1) grayscale(1) brightness(2);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+        }
+
+        .nav-links a {
+            color: #c0c0c0;
+            text-decoration: none;
+            font-size: 1em;
+            padding: 8px 12px;
+            border-radius: 4px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            background-color: #007bff;
+            color: #ffffff;
+        }
+
+        .main-container {
+            display: flex;
+            flex-grow: 1;
+            width: 100%;
+            box-sizing: border-box;
+            gap: 0;
+            padding: 0; /* Removed padding, panels will touch edges */
+            overflow: hidden; /* Prevent main container from causing scrollbars */
+        }
+
+        /* Left Panel */
+        .left-panel {
+            width: 50%;
+            background-color: #0a0c10;
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            box-sizing: border-box;
+            height: calc(100vh - 60px); /* Adjusted height */
+            border-right: 1px solid #333;
+        }
+
+        .video-player-wrapper {
+            width: 100%;
+            height: 80%; /* 占左侧面板高度的 80% */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #000000; /* 视频区域黑色背景 */
+            padding: 0; /* 移除内边距，让视频完全填充 */
+            box-sizing: border-box;
+            overflow: hidden; /* 隐藏任何可能的溢出 */
+        }
+
+        .video-player-wrapper video {
+             width: 100%; /* 让视频填充容器宽度 */
+             height: 100%; /* 让视频填充容器高度 */
+             object-fit: fill; /* 拉伸视频填充区域，可能导致比例失调 */
+             border: none; /* 移除边框 */
+             border-radius: 0; /* 移除圆角 */
+        }
+
+        .left-panel .controls-form {
+            width: 100%;
+            height: 20%; /* 占左侧面板高度的 20% */
+            max-width: none;
+            display: flex;
+            flex-direction: row; /* 项目水平排列 */
+            align-items: center; /* 垂直居中对齐 */
+            gap: 20px; /* 文件输入和按钮容器之间的间距 - 增大 */
+            padding: 15px 25px; /* 内容区域内边距 - 增大 */
+            background-color: #1a1d24; /* 控件区域背景色 */
+            box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.2);
+            margin-top: 0;
+            box-sizing: border-box;
+            justify-content: center; /* 水平居中对齐 */
+            overflow-y: hidden; /* Hide vertical overflow */
+            overflow-x: auto; /* Show horizontal scroll if content is too wide */
+            flex-shrink: 0; /* Prevent shrinking */
+        }
+
+        /* Controls area internal elements styling */
+        .left-panel input[type="file"] {
+            flex-grow: 1; /* Allow file input to grow */
+            max-width: 700px; /* Max width constraint - 增大 */
+            padding: 12px; /* 增大 padding */
+            box-sizing: border-box;
+            background-color: #0d0f13;
+            border: 1px solid #333;
+            color: #e0e0e0;
+            border-radius: 5px;
+            font-size: 1.1em; /* 增大字体大小 */
+            flex-shrink: 0; /* Prevent shrinking */
+        }
+
+        .left-panel input[type="file"]::file-selector-button {
+            background-color: #007bff;
+            color: white;
+            padding: 8px 16px; /* 增大 padding */
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-right: 10px; /* 增大 margin */
+            font-size: 1em; /* 文件选择按钮内部字体大小 */
+        }
+
+        .left-panel input[type="file"]::file-selector-button:hover {
+            background-color: #0056b3;
+        }
+
+        .left-panel .button-container {
+            display: flex; /* Keep flex layout for buttons */
+            gap: 15px; /* Space between buttons - 增大 */
+            justify-content: center;
+            flex-shrink: 0; /* Prevent shrinking */
+        }
+
+        .styled-btn {
+            padding: 12px 20px; /* 增大 padding */
+            font-size: 1.1em; /* 增大字体大小 */
+            cursor: pointer;
+            color: white;
+            border: none;
+            border-radius: 5px; /* Maintain slightly rounded corners */
+            text-align: center;
+            transition: background-color 0.3s, box-shadow 0.3s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            flex-grow: 0; /* Prevent growing */
+            flex-shrink: 0; /* Prevent shrinking */
+            max-width: none; /* Remove max width constraint */
+        }
+
+        .analyze-btn { background-color: #007bff; }
+        .analyze-btn:hover { background-color: #0056b3; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .record-btn { background-color: #28a745; }
+        .record-btn:hover { background-color: #1e7e34; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .analyze-btn:disabled { background-color: #3a3f47; cursor: not-allowed; box-shadow: none; }
+
+
+        /* Right Panel */
+        .right-panel {
+            width: 50%;
+            padding: 0; /* Remove padding from the panel itself */
+            background-color: #101218;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column; /* Stack children vertically */
+            overflow-y: hidden; /* Main panel hides vertical overflow */
+            height: calc(100vh - 60px); /* Adjusted height */
+        }
+
+        /* Results Container - Add padding, 80% height, hide scrollbar */
+        .results-container {
+            width: 100%; /* Take full width of the padding-less right panel */
+            height: 80%;
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* Horizontally center children */
+            gap: 15px; /* Gap between internal elements */
+            overflow-y: hidden; /* Hide overflow within this container */
+            flex-shrink: 0; /* Prevent this container from shrinking */
+            padding: 25px; /* Inner padding for content area */
+            box-sizing: border-box; /* Include padding in height calculation */
+            justify-content: flex-start; /* Align children to the top */
+            position: relative; /* For positioning the toggle button */
+        }
+
+        .results-container h2 {
+             font-size: 1.8em; /* Increased title font size */
+             color: #00aeff;
+             margin-bottom: 8px; /* Increased margin below title */
+             text-align: center;
+             flex-shrink: 0; /* Prevent title from shrinking */
+             min-height: auto; /* Allow height based on content */
+             width: 100%; /* Take full width to center text easily */
+        }
+
+        .results-container img {
+    display: block;             /* 使 margin 自动生效 */
+    margin: 0 auto;             /* 水平居中 */
+    max-width: 90%;             /* 限制最大宽度，适配缩放 */
+    object-fit: contain;
+    border-radius: 8px;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+
+
+
+        /* Toggle Button Styling */
+        .toggle-button {
+            position: absolute;
+            top: 25px; /* Aligned with results-container padding */
+            right: 25px; /* Aligned with results-container padding */
+            background-color: #6c757d; /* Gray color */
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 15px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            z-index: 10; /* Ensure it's above images */
+        }
+
+        .toggle-button:hover {
+            background-color: #5a6268;
+        }
+
+        .toggle-button:disabled {
+            background-color: #4a4f54;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* Hidden class for plots */
+        .hidden-plot {
+            display: none;
+        }
+
+
+        /* Heart Rate Summary Box - 20% height, always visible, full width, no border-radius, left-right layout */
+        .heart-rate-summary {
+            width: 100%; /* Take full width of the padding-less right panel */
+            height: 20%;
+            background-color: #1a1d24; /* Dark background */
+            border-radius: 0; /* Explicitly set border-radius to 0 */
+            padding: 15px 20px; /* Inner padding for the box */
+            box-sizing: border-box; /* Include padding in height calculation */
+            display: flex;
+            flex-direction: row; /* <-- Horizontal layout: Avg HR on left, Min/Max on right */
+            justify-content: center; /* <-- Horizontally center the entire content block */
+            align-items: center; /* <-- Vertically center elements inside the box */
+            gap: 300px; /* <-- Increased horizontal gap between Avg and Min/Max sections */
+            flex-shrink: 0; /* Prevent from shrinking */
+            overflow-y: hidden; /* Changed to hidden to prevent scrollbar on zoom in desktop view */
+        }
+
+        /* Average Heart Rate Section - Center content */
+        .heart-rate-summary .avg-hr-section {
+            display: flex;
+            flex-direction: column; /* <-- Stack label and value vertically */
+            align-items: center; /* <-- Horizontally center label and value */
+        }
+
+        .heart-rate-summary .hr-label {
+            font-size: 1.1em; /* Increased label font size */
+            color: #b0b0b0;
+            margin-bottom: 4px; /* Increased label bottom margin */
+            padding-left: 10px; /* Space for green bar */
+            position: relative; /* For pseudo-element positioning */
+            display: flex; /* Flex layout for aligning text and bar */
+            align-items: center;
+        }
+
+         /* Green vertical bar */
+        .heart-rate-summary .hr-label::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%; /* Vertical center */
+            transform: translateY(-50%); /* Vertical center adjustment */
+            width: 4px; /* Bar width */
+            height: 80%; /* Bar height (relative to parent label height) */
+            background-color: #28a745; /* Green */
+            border-radius: 2px; /* Bar border-radius */
+        }
+
+        .heart-rate-summary .avg-hr-section .hr-value {
+            font-size: 6em; /* <-- 显著增大平均心率数值字体大小 */
+            font-weight: bold; /* <-- Bold font */
+            color: #00aeff; /* Accent color */
+            text-align: center; /* Center align number */
+             min-width: 150px; /* 确保足够的空间 */
+        }
+
+        /* Min/Max Heart Rate Section - Side-by-side */
+        .heart-rate-summary .min-max-hr-section {
+            display: flex;
+            flex-direction: column; /* <-- Stack Max and Min HR vertically */
+            align-items: flex-start; /* <-- Alignment (Left align labels and values) */
+             gap: 15px; /* <-- Increased vertical gap between max and min hr blocks */
+        }
+
+        /* Single Max or Min HR block - Stack label and value vertically */
+        .heart-rate-summary .min-max-hr-section .max-hr,
+        .heart-rate-summary .min-max-hr-section .min-hr {
+            display: flex;
+            flex-direction: column; /* <-- Stack label and value vertically */
+            align-items: flex-start; /* <-- Horizontally left align label and value */
+        }
+
+        .heart-rate-summary .min-max-hr-section .hr-value-small {
+             font-size: 2.5em; /* <-- Significantly Increased font size */
+             font-weight: bold; /* <-- Bold font */
+             color: #e0e0e0; /* White/Light color */
+             text-align: left; /* Left align value */
+        }
+        .hr-value-alt {
+    font-size: 3em;
+    font-weight: bold;
+    color: #e0e0e0;
+    text-align: center;
+    min-width: 150px;
+}
+
+
+        /* Responsive Adjustments */
+        @media (max-width: 1024px) {
+            .main-container {
+                flex-direction: column;
+                height: auto;
+                gap: 15px; /* <-- Stacked panels vertical gap */
+                 padding: 10px; /* Adjusted padding for smaller screens */
+                 overflow: visible; /* Allow overflow when stacked (body scroll) */
+            }
+             /* Stacked left panel takes full width */
+             .left-panel {
+                width: 100%; /* <-- Full width when stacked */
+                height: auto; /* Height adapts to content */
+                 min-height: 200px; /* Minimum height when stacked */
+                 padding: 0;
+                 flex-direction: column;
+                 border-right: none; /* Remove border when stacked */
+            }
+             /* Stacked right panel takes full width */
+             .right-panel {
+                width: 100%; /* <-- Full width when stacked */
+                height: auto; /* Height adapts to content */
+                 min-height: 200px; /* Minimum height when stacked */
+                 padding: 0; /* Keep padding at 0 */
+                 flex-direction: column;
+                 overflow-y: visible; /* Allow vertical scrolling when stacked (body scroll) */
+            }
+            .video-player-wrapper {
+                 height: auto; /* Height adapts when stacked */
+                 min-height: 150px; /* Minimum video area height when stacked */
+                 padding: 10px; /* Mobile padding */
+                 flex-grow: 1; /* Allow growing */
+            }
+            .video-player-wrapper video {
+                 /* Keep fill styling */
+            }
+            .left-panel .controls-form {
+                 height: auto; /* Height adapts when stacked */
+                 min-height: 80px; /* Minimum controls area height when stacked */
+                 padding: 10px; /* Mobile padding */
+                 gap: 10px; /* Gap adjustment - 增大 */
+                 flex-direction: column; /* Stack controls vertically on small screens */
+                 align-items: center; /* Center align when stacked */
+                 justify-content: flex-start; /* Top align when stacked */
+                 overflow-y: visible; /* Allow vertical scrolling when stacked */
+                 overflow-x: hidden; /* Hide horizontal scroll when stacked */
+                 flex-grow: 0;
+                 flex-shrink: 0;
+            }
+             /* Stacked controls area internal elements styling */
+             .left-panel input[type="file"] {
+                 width: 100%; /* Take full width */
+                 max-width: 500px; /* Keep reasonable max width - 增大 */
+                 padding: 10px; /* 增大 padding */
+                 font-size: 1em; /* 增大字体大小 */
+                 flex-grow: 0; /* Don't grow when stacked */
+                 flex-shrink: 0;
+             }
+             .left-panel input[type="file"]::file-selector-button {
+                 padding: 7px 14px; /* 增大 padding */
+                 font-size: 0.9em; /* 文件选择按钮内部字体大小 */
+             }
+             .left-panel .button-container {
+                 width: 100%; /* Take full width */
+                 max-width: 500px; /* Keep reasonable max width - 增大 */
+                 flex-direction: row; /* Buttons stay horizontal within their container */
+                 justify-content: center; /* Center buttons horizontally */
+                 gap: 12px; /* Button gap - 增大 */
+                 flex-shrink: 0;
+             }
+              /* Ensure buttons don't stretch when stacked, let parent container control */
+             .styled-btn {
+                 flex-grow: 1; /* Allow buttons to share space within their container */
+                 flex-shrink: 1; /* Allow buttons to shrink */
+                 min-width: 0; /* Allow shrinking below content size if necessary */
+                  padding: 10px 18px; /* 增大 padding */
+                 font-size: 1em; /* 增大字体大小 */
+             }
+
+
+            /* Heart Rate Summary Box Responsive Adjustments */
+            .results-container {
+                padding: 15px; /* Stacked padding */
+                padding-bottom: 10px; /* Bottom padding */
+                gap: 10px; /* Internal gap */
+                height: auto; /* Height adapts when stacked */
+                overflow-y: visible; /* Allow vertical scrolling when stacked (body scroll) */
+            }
+             .results-container h2 {
+                 font-size: 1.5em; /* Adjusted title size for smaller screens */
+                 margin-bottom: 6px; /* Adjusted margin */
+             }
+            .results-container img {
+                 height: auto; /* Height adapts when stacked */
+                 width: 100%; /* Full width when stacked */
+                 object-fit: contain; /* Maintain aspect ratio */
+                 max-height: none; /* Remove max-height restriction when stacked */
+            }
+
+            .heart-rate-summary {
+                height: auto; /* Height adapts when stacked */
+                min-height: 100px; /* Minimum box height */
+                max-width: 100%; /* Full width */
+                padding: 15px; /* Mobile padding */
+                flex-direction: column; /* <-- Ensure vertical stacking on mobile */
+                align-items: center;
+                gap: 15px; /* Stacked sections gap (vertical) */
+                flex-shrink: 0;
+                overflow-y: auto; /* Changed to auto for internal scrolling on mobile/zoom if needed */
+                border-top: none;
+                margin-top: 0;
+                border-radius: 0;
+            }
+             /* Stacked heart rate summary internal styling */
+             .heart-rate-summary .avg-hr-section {
+                 width: 100%;
+                 align-items: center; /* Center content when stacked */
+             }
+              .heart-rate-summary .min-max-hr-section {
+                 width: 100%;
+                 flex-direction: row; /* <-- Keep max/min HR side-by-side */
+                 justify-content: space-around; /* <-- Adjust horizontal gap when side-by-side */
+                 gap: 15px; /* Adjust horizontal gap when side-by-side */
+                 align-items: flex-start; /* Alignment */
+             }
+               .heart-rate-summary .min-max-hr-section .max-hr,
+               .heart-rate-summary .min-max-hr-section .min-hr {
+                   align-items: center; /* <-- Center label and value horizontally */
+               }
+
+             /* Stacked font size adjustments */
+              .heart-rate-summary .avg-hr-section .hr-value {
+                  font-size: 5em; /* Adjust average HR font size for stacked view */
+              }
+              .heart-rate-summary .hr-label {
+                 font-size: 1em; /* Adjusted label font size for mobile */
+              }
+               .heart-rate-summary .min-max-hr-section .hr-value-small {
+                   font-size: 1.8em; /* Significantly Increased font size */
+               }
+                .heart-rate-summary .hr-label::before {
+                   left: 50%; /* Pseudo-element center */
+                   transform: translate(-50%, -50%); /* Center adjustment */
+                   width: 80%; /* Becomes horizontal bar */
+                   height: 4px; /* Horizontal bar height */
+                   top: 0; /* Position at the top */
+                }
+        }
+         @media (max-width: 768px) {
+             /* Smaller screen adjustments */
+             .video-player-wrapper {
+                 min-height: 100px;
+             }
+              .left-panel .controls-form {
+                 min-height: 60px;
+                 padding: 8px; /* Further reduce padding */
+                 gap: 8px; /* Further reduce gap */
+              }
+               .left-panel input[type="file"] {
+                  max-width: 400px; /* Further constrain max width */
+                   padding: 8px; /* Further reduce padding */
+                   font-size: 0.9em; /* Further reduce font size */
+               }
+                .left-panel input[type="file"]::file-selector-button {
+                   padding: 6px 12px; /* Further reduce padding */
+                   font-size: 0.8em; /* Further reduce font size */
+                }
+               .left-panel .button-container {
+                  max-width: 400px; /* Further constrain button container */
+                   gap: 10px; /* Further reduce button gap */
+               }
+             .styled-btn {
+                  padding: 8px 15px; /* Further reduce padding */
+                  font-size: 0.9em; /* Further reduce font size */
+             }
+
+
+             .results-container {
+                 padding: 10px; /* Adjust padding */
+                 padding-bottom: 8px;
+                 gap: 8px; /* Adjust internal gap */
+             }
+              .results-container h2 {
+                  font-size: 1.3em; /* Further adjusted title size */
+                  margin-bottom: 4px;
+              }
+             .heart-rate-summary {
+                 min-height: 80px;
+                 padding: 10px;
+                 gap: 10px; /* Stacked sections gap */
+             }
+              .heart-rate-summary .min-max-hr-section {
+                  gap: 20px; /* Further reduce horizontal gap when stacked */
+              }
+              .heart-rate-summary .avg-hr-section .hr-value {
+                  font-size: 4em; /* Further adjusted average HR font size */
+              }
+               .heart-rate-summary .min-max-hr-section .hr-value-small {
+                   font-size: 1.8em; /* Further adjusted mobile font size */
+               }
+                .heart-rate-summary .hr-label {
+                   font-size: 0.9em; /* Further adjusted label font size */
+                }
+        }
+
+    </style>
+</head>
+<body>
+    <header class="header">
+        <img src="{{ url_for('static', filename='logo.217f2997.png') }}" alt="Site Logo" class="header-logo">
+        <nav class="nav-links">
+            <a href="#">伪造人脸检测</a>
+            <a href="#">活体检测</a>
+            <a href="#">图像拼接检测</a>
+            <a href="#" class="active">心率检测</a>
+            <a href="#">AIGC</a>
+            <a href="#">双流检测</a>
+            <a href="#">高频检测</a>
+        </nav>
+    </header>
+
+    <div class="main-container">
+        <div class="left-panel">
+            <div class="video-player-wrapper">
+                <video id="videoPlayer" controls>
+                    {% if mp4_filename %}
+                        <source src="{{ url_for('static', filename='videos/' + mp4_filename) }}" type="video/mp4">
+                    {% else %}
+                         <p style="color: #b0b0b0;">请上传视频进行播放。</p>
+                    {% endif %}
+                    您的浏览器不支持 video 标签。
+                </video>
+            </div>
+            <form id="analysisForm" class="controls-form" action="/upload" method="post" enctype="multipart/form-data">
+                <input type="file" name="file" accept=".avi,.mp4,.mov" required>
+                <div class="button-container">
+                    <button type="submit" class="styled-btn analyze-btn" id="analyzeBtn">分析</button>
+                    <button type="button" class="styled-btn record-btn" onclick="window.open('http://127.0.0.1:5001', '_blank')">录制</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="right-panel">
+            <div class="results-container">
+                {% if waveform_data and spectrum_data and respiration_waveform_data and hrv_spectrum_data %}
+                    <button class="toggle-button" id="togglePlotBtn">切换频谱图</button>
+                {% else %}
+                    <button class="toggle-button" id="togglePlotBtn" disabled>切换频谱图</button>
+                {% endif %}
+
+
+                <div id="cardiacPlots">
+                    {% if waveform_data %}
+                        <h2>心跳信号波形图</h2>
+                        <img src="data:image/png;base64,{{ waveform_data }}" alt="Waveform">
+                    {% endif %}
+                    {% if spectrum_data %}
+                        <h2>心率频谱图</h2>
+                        <img src="data:image/png;base64,{{ spectrum_data }}" alt="Spectrum">
+                    {% endif %}
+                </div>
+
+                <div id="respiratoryHrvPlots" class="hidden-plot">
+                    {% if respiration_waveform_data %}
+                        <h2>呼吸信号波形图</h2>
+                        <img src="data:image/png;base64,{{ respiration_waveform_data }}" alt="Respiration Waveform">
+                    {% endif %}
+                    {% if hrv_spectrum_data %}
+                        <h2>心跳间隔频谱图 (HRV)</h2>
+                        <img src="data:image/png;base64,{{ hrv_spectrum_data }}" alt="HRV Spectrum">
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="heart-rate-summary">
+                <div class="avg-hr-section">
+                    <div class="hr-label" id="avgRateLabel">平均心率</div>
+                    <div class="hr-value" id="avgRateValue">
+                        {{ "%.2f" | format(average_heart_rate) if average_heart_rate is not none else '--' }}
+                    </div>
+                </div>
+                <div class="min-max-hr-section">
+                     <div class="max-hr">
+                        <div class="hr-label" id="maxRateLabel">最大心率[MHR]</div>
+                        <div class="hr-value-small" id="maxRateValue">
+                            {{ max_heart_rate if max_heart_rate is not none else '--' }}
+                        </div>
+                    </div>
+                    <div class="min-hr">
+                        <div class="hr-label" id="minRateLabel">最小心率[RHR]</div>
+                        <div class="hr-value-small" id="minRateValue">
+                            {{ min_heart_rate if min_heart_rate is not none else '--' }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+document.getElementById('analysisForm').addEventListener('submit', function(e) {
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = '正在分析...';
+    document.getElementById('togglePlotBtn').disabled = true;
+});
+
+window.addEventListener('pageshow', function(event) {
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    if (analyzeBtn) {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = '分析';
+    }
+    const cardiacPlotsExist = document.getElementById('cardiacPlots').querySelector('img') !== null;
+    const respiratoryHrvPlotsExist = document.getElementById('respiratoryHrvPlots').querySelector('img') !== null;
+    document.getElementById('togglePlotBtn').disabled = !(cardiacPlotsExist && respiratoryHrvPlotsExist);
+});
+
+const fileInput = document.querySelector('.left-panel input[type="file"]');
+const videoPlayer = document.getElementById('videoPlayer');
+
+if (fileInput && videoPlayer) {
+    fileInput.addEventListener('change', function(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const fileURL = URL.createObjectURL(file);
+            while (videoPlayer.firstChild) {
+                videoPlayer.removeChild(videoPlayer.firstChild);
+            }
+            const source = document.createElement('source');
+            source.src = fileURL;
+            source.type = file.type;
+            videoPlayer.appendChild(source);
+            videoPlayer.load();
+            const placeholder = videoPlayer.parentElement.querySelector('p');
+            if (placeholder) {
+                placeholder.remove();
+            }
+            document.getElementById('togglePlotBtn').disabled = true;
+        }
+    });
+}
+
+let currentPlotSet = 0; // 0 = 心率, 1 = 呼吸/HRV
+
+const cardiacPlotsDiv = document.getElementById('cardiacPlots');
+const respiratoryHrvPlotsDiv = document.getElementById('respiratoryHrvPlots');
+const togglePlotBtn = document.getElementById('togglePlotBtn');
+
+const avgRateLabel = document.getElementById('avgRateLabel');
+const avgRateValue = document.getElementById('avgRateValue');
+const maxRateLabel = document.getElementById('maxRateLabel');
+const maxRateValue = document.getElementById('maxRateValue');
+const minRateLabel = document.getElementById('minRateLabel');
+const minRateValue = document.getElementById('minRateValue');
+
+const heartInterval = {{ average_heart_interval_ms if average_heart_interval_ms is not none else 'null' }};
+const heartRateData = {
+    avg: {{ "%.2f" | format(average_heart_rate) if average_heart_rate is not none else 'null' }},
+    max: {{ max_heart_rate if max_heart_rate is not none else 'null' }},
+    min: {{ min_heart_rate if min_heart_rate is not none else 'null' }}
+};
+const respirationRateData = {
+    avg: {{ "%.0f" | format(average_respiration_rate) if average_respiration_rate is not none else 'null' }},
+    max: {{ max_respiration_rate if max_respiration_rate is not none else 'null' }},
+    min: {{ min_respiration_rate if min_respiration_rate is not none else 'null' }}
+};
+
+function updateRateDisplay() {
+    const avgEl = avgRateValue;
+    const maxEl = maxRateValue;
+    const minLabelEl = minRateLabel;
+    const minValueEl = minRateValue;
+    const maxLabelEl = maxRateLabel;
+
+    if (currentPlotSet === 0) {
+        // 显示心率
+        avgRateLabel.textContent = '平均心率';
+        avgEl.textContent = heartRateData.avg !== null ? heartRateData.avg : '--';
+        avgEl.classList.remove('hr-value-alt');
+        avgEl.classList.add('hr-value');
+
+        maxLabelEl.textContent = '最大心率[MHR]';
+        maxEl.textContent = heartRateData.max !== null ? heartRateData.max : '--';
+        maxEl.classList.remove('hr-value-alt');
+        maxEl.classList.add('hr-value-small');
+
+        minLabelEl.textContent = '最小心率[RHR]';
+        minValueEl.textContent = heartRateData.min !== null ? heartRateData.min : '--';
+        minValueEl.classList.remove('hr-value-alt');
+        minValueEl.classList.add('hr-value-small');
+
+        document.querySelector('.min-hr').style.display = 'flex';
+        document.querySelector('.max-hr').style.display = 'flex';
+        document.querySelector('.max-hr').style.alignItems = 'flex-start'; // 还原错位
+    } else {
+        // 显示呼吸频率 + 心跳间隔
+        avgRateLabel.textContent = '平均呼吸频率';
+        avgEl.textContent = respirationRateData.avg !== null ? respirationRateData.avg + ' 次/分钟' : '--';
+        avgEl.classList.remove('hr-value');
+        avgEl.classList.add('hr-value-alt');
+
+        maxLabelEl.textContent = '平均心跳间隔';
+        maxEl.textContent = heartInterval !== null ? heartInterval + ' 毫秒' : '--';
+        maxEl.classList.remove('hr-value-small');
+        maxEl.classList.add('hr-value-alt');
+
+        minLabelEl.textContent = '';
+        minValueEl.textContent = '';
+        document.querySelector('.min-hr').style.display = 'none';
+        document.querySelector('.max-hr').style.display = 'flex';
+        document.querySelector('.max-hr').style.alignItems = 'center'; // 中心对齐“心跳间隔”
+    }
+}
+
+
+if (togglePlotBtn) {
+    togglePlotBtn.addEventListener('click', function () {
+        currentPlotSet = currentPlotSet === 0 ? 1 : 0;
+
+        if (currentPlotSet === 0) {
+            cardiacPlotsDiv.classList.remove('hidden-plot');
+            respiratoryHrvPlotsDiv.classList.add('hidden-plot');
+            togglePlotBtn.textContent = '切换频谱图';
+        } else {
+            cardiacPlotsDiv.classList.add('hidden-plot');
+            respiratoryHrvPlotsDiv.classList.remove('hidden-plot');
+            togglePlotBtn.textContent = '切换心率频谱图';
+        }
+
+        updateRateDisplay();
+    });
+}
+
+updateRateDisplay(); // 初始显示
+</script>
+
+
+</body>
+</html>

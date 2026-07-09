@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Flask / local runtime
+instance/
+.env
+.flaskenv
+
+# Uploaded, converted, and generated media
+uploads/*
+videos/*
+static/videos/*
+!uploads/.gitkeep
+!videos/.gitkeep
+!static/videos/.gitkeep
+
+# Generated OpenFace landmarks and analysis outputs
+landmarks/*
+results/plots/*
+!landmarks/.gitkeep
+!results/plots/.gitkeep
+
+# Third-party OpenFace runtime and models are too large for normal Git history.
+# Put the downloaded OpenFace binaries/models here locally.
+openface/*
+!openface/README.md
+
+# Large local benchmark/runtime artifacts
+*.avi
+*.mp4
+*.mov
+*.webm
+*.bbox
+*.pose

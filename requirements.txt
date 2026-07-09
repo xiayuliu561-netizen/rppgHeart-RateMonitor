@@ -1,0 +1,7 @@
+Flask
+numpy
+matplotlib
+scipy
+h5py
+opencv-python
+pandas

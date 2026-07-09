@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>摄像头录像</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Roboto', sans-serif;
+            background-color: #222222; /* 黑中带灰的高级色 */
+            color: #e0e0e0; /* 浅色文字以便在深色背景下可读 */
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: #87ceeb; /* 柔和的蓝色标题 */
+            margin-bottom: 30px;
+            text-shadow: 0 0 5px rgba(135, 206, 235, 0.5); /* 柔和的文本阴影 */
+        }
+
+        #videoPreview {
+            width: 70%; /* 修改宽度为页面宽度的 70% */
+            height: auto;
+            border: 3px solid #87ceeb; /* 柔和的蓝色边框 */
+            border-radius: 10px; /* 保持圆角 */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); /* 调整阴影以适应深色背景 */
+            background-color: #000; /* 视频区域保持黑色 */
+            /* 移除过渡和 hover 效果 */
+            /* transition: none; */
+        }
+
+        .controls {
+            margin: 30px 0;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button, #downloadBtn {
+            padding: 14px 28px;
+            font-size: 17px;
+            border: none;
+            border-radius: 6px; /* 调整为更不圆的角 */
+            cursor: pointer;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease; /* 简化过渡 */
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2); /* 调整阴影 */
+            text-decoration: none;
+            color: white; /* 按钮文字保持白色 */
+        }
+
+        button:hover, #downloadBtn:hover {
+            /* 移除 translateY 效果 */
+            /* transform: translateY(-2px); */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); /* 调整 hover 阴影 */
+        }
+
+        #startBtn {
+            background-color: #007bff; /* 标准蓝色 */
+        }
+
+        #startBtn:hover {
+            background-color: #0056b3; /* 深一点的蓝色 */
+        }
+
+        #stopBtn {
+            background-color: #dc3545; /* 标准红色 */
+            display: none;
+        }
+
+        #stopBtn:hover {
+            background-color: #c82333; /* 深一点的红色 */
+        }
+
+        #downloadBtn {
+            background-color: #007bff; /* 标准蓝色 */
+            display: none;
+        }
+
+        #downloadBtn:hover {
+            background-color: #0056b3; /* 深一点的蓝色 */
+        }
+
+
+        .icon {
+            font-size: 1.2em;
+        }
+
+        .error {
+            color: #f87171; /* 红色错误文本 */
+            font-size: 1.2em;
+            margin-top: 20px;
+        }
+
+        /* Optional: Simple loading indicator style */
+        .loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            color: #87ceeb; /* 柔和蓝色加载指示器 */
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔴 实时录像</h1>
+    <video id="videoPreview" autoplay playsinline></video>
+
+    <div class="controls">
+        <button id="startBtn" onclick="startRecording()">
+            <span class="icon">⏺</span> 开始录制
+        </button>
+        <button id="stopBtn" onclick="stopRecording()">
+            <span class="icon">⏹</span> 停止录制
+        </button>
+        <a id="downloadBtn" download="recording.webm">
+            <span class="icon">⤵</span> 下载视频
+        </a>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let recordedChunks = [];
+        const videoPreview = document.getElementById('videoPreview');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        // Function to handle the file upload (remains the same)
+        async function uploadVideo(blob) {
+             const formData = new FormData();
+             formData.append('video', blob, 'recording.webm'); // You might want to change 'recording.webm' if converting to AVI later
+
+             try {
+                 // Display a simple loading message (optional)
+                 const loadingDiv = document.createElement('div');
+                 loadingDiv.className = 'loading';
+                 loadingDiv.innerText = '处理中...';
+                 document.body.appendChild(loadingDiv);
+
+
+                 const response = await fetch('/upload', { // Assuming '/upload' is your server endpoint
+                     method: 'POST',
+                     body: formData
+                 });
+
+                 // Remove loading message
+                 document.body.removeChild(loadingDiv);
+
+
+                 const data = await response.json();
+
+                 if (data.success) {
+                     alert('视频已成功处理和保存！');
+                 } else {
+                     alert('保存失败：' + (data.error || '未知错误'));
+                 }
+             } catch (error) {
+                 console.error('上传错误:', error);
+                 // Remove loading message if an error occurs before response
+                 const loadingDiv = document.querySelector('.loading');
+                 if(loadingDiv) {
+                     document.body.removeChild(loadingDiv);
+                 }
+                 alert('上传过程中发生错误');
+             }
+        }
+
+
+        async function setupCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1920 }, // Increased ideal resolution
+                        height: { ideal: 1080 },
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: true
+                });
+
+                videoPreview.srcObject = stream;
+                // No need to explicitly call play() here, autoplay attribute handles it.
+                // videoPreview.play();
+
+                // Check for supported mime types
+                let options = { mimeType: 'video/webm; codecs=vp9' };
+                if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                    console.warn(`${options.mimeType} is not supported, trying vp8`);
+                    options = { mimeType: 'video/webm; codecs=vp8' };
+                    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                         console.warn(`${options.mimeType} is not supported, trying default`);
+                         options = {}; // Let the browser choose
+                    }
+                }
+
+                // Check if MediaRecorder can be created with the chosen options
+                 try {
+                    mediaRecorder = new MediaRecorder(stream, options);
+                 } catch (e) {
+                     console.error('无法创建 MediaRecorder:', e);
+                     alert(`无法创建录制器：${e.message}. 您的浏览器可能不支持所需的媒体格式。`);
+                      document.body.innerHTML = `<div class="error">错误：无法创建录制器。您的浏览器可能不支持所需的媒体格式。</div>`;
+                     return; // Stop execution if MediaRecorder cannot be created
+                 }
+
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        recordedChunks.push(event.data);
+                    }
+                };
+
+                 mediaRecorder.onstop = async () => {
+                    const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType });
+
+                    // The original code tried to upload and handle AVI conversion server-side.
+                    // This client-side code provides the recorded data (usually webm).
+                    // The server '/upload' endpoint is responsible for receiving this
+                    // webm blob and converting it to AVI if needed.
+
+                    // Call the upload function and wait for it to complete
+                    await uploadVideo(blob);
+
+                    recordedChunks = []; // Clear chunks after processing
+
+                    // --- ADDED: Update button visibility AFTER recording stops and upload attempts ---
+                    startBtn.style.display = 'inline-block'; // Show the start button
+                    stopBtn.style.display = 'none'; // Hide the stop button
+                    // downloadBtn.style.display = 'inline-block'; // You could show download here if needed, but the current upload logic hides it below
+                    // --- END ADDED ---
+
+                    downloadBtn.style.display = 'none'; // Hide download button after upload attempt (as per your original logic)
+                };
+
+            } catch (error) {
+                console.error('设备访问错误:', error);
+                alert(`无法访问媒体设备：${error.message}`);
+                 document.body.innerHTML = `<div class="error">错误：无法访问摄像头。请确保摄像头已连接并允许访问。</div>`; // Display error on page
+            }
+        }
+
+        function startRecording() {
+            if (!mediaRecorder) {
+                alert('摄像头未初始化或访问失败.');
+                // Attempt to set up camera again if it failed previously
+                 setupCamera();
+                return;
+            }
+             if (mediaRecorder.state === 'recording') {
+                 console.log('Already recording.');
+                 return;
+             }
+
+            recordedChunks = []; // Clear previous recording data
+             try {
+                 mediaRecorder.start();
+             } catch (e) {
+                 console.error('录制启动错误:', e);
+                 alert('无法启动录制：' + e.message);
+                 return; // Exit if starting fails
+             }
+
+
+            startBtn.style.display = 'none';
+            stopBtn.style.display = 'inline-block';
+            downloadBtn.style.display = 'none'; // Hide download during recording
+
+            console.log('录制开始...');
+        }
+
+        function stopRecording() {
+            if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+                 console.log('Not currently recording.');
+                 return;
+            }
+            if (mediaRecorder.state === 'stopping') {
+                 console.log('Recording is already stopping.');
+                 return;
+            }
+
+
+            mediaRecorder.stop(); // Request the recorder to stop. onstop will fire later.
+
+            // Buttons will be updated *after* the mediaRecorder.onstop event finishes.
+            // Do *not* update buttons here.
+            // startBtn.style.display = 'inline-block'; // REMOVED
+            // stopBtn.style.display = 'none'; // REMOVED
+
+            console.log('正在停止录制...');
+        }
+
+        // Initialize camera when the page loads
+        window.addEventListener('load', () => {
+             setupCamera(); // No need for catch here, setupCamera handles displaying the error
+        });
+
+        // Warn user before leaving if recording is in progress
+        window.addEventListener('beforeunload', (event) => {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                event.preventDefault();
+                event.returnValue = '您正在录制中，确定要离开吗？';
+            }
+        });
+
+    </script>
+</body>
+</html>
